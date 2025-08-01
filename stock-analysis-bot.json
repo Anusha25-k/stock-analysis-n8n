@@ -1,0 +1,417 @@
+{
+  "name": "stock-analysis-bot",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "incoming-message",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        304,
+        -352
+      ],
+      "id": "f17864a6-a31c-46a1-a40f-750869cd15c1",
+      "name": "Webhook",
+      "webhookId": "2396767f-a0ca-4c19-835b-d1e8303488c0"
+    },
+    {
+      "parameters": {
+        "url": "=https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=IBM&outputsize=full&apikey=FL0YTHYVZIJJD92X",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        736,
+        -624
+      ],
+      "id": "1bd0bb76-07d9-4b0e-a76d-ba6595896699",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nfor (const item of $input.all()) {\n  item.json.myNewField = 1;\n}\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        -336
+      ],
+      "id": "4e0a7f3b-0fc6-4ed6-8116-c7fc0283dc0c",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+918858965713",
+        "toWhatsapp": true,
+        "message": "={{ $('HTTP Request1').item.json.url }}\n{{ $json.content.parts[0].text }}",
+        "options": {
+          "statusCallback": ""
+        }
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        2032,
+        32
+      ],
+      "id": "5d747313-bde2-4b1f-9dbb-fdb235de0e94",
+      "name": "Send an SMS/MMS/WhatsApp message",
+      "credentials": {
+        "twilioApi": {
+          "id": "0V8HnexDJALM90rv",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json[\"Body\"]}}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "0d50d3d2-22a9-4a50-8757-51007b59b71c"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        528,
+        -352
+      ],
+      "id": "58a35f60-739f-4dac-8daa-82d2de11d0bd",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d33499f2-cb13-4140-bf9e-ce35c2336dcc",
+              "name": "response",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "0662fe13-9507-46cb-b073-0c7a260ce672",
+              "name": "chartPayload",
+              "value": "={{ $('Code').item.json.chartPayload }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2336,
+        32
+      ],
+      "id": "c08efcee-0f26-4d54-aa3d-cb3b28d8c9c4",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = items[0]?.json || {};\nconst timeSeries = input[\"Time Series (Daily)\"];\nconst meta = input[\"Meta Data\"];\n\nif (!timeSeries || !meta) {\n  return [{ json: { error: \"Missing stock data\" } }];\n}\n\nconst symbol = meta[\"2. Symbol\"];\nconst sortedDates = Object.keys(timeSeries).sort().slice(-7); // last 7 dates\nconst labels = [];\nconst closingPrices = [];\n\nfor (const date of sortedDates) {\n  const close = timeSeries[date][\"4. close\"];\n  labels.push(date);\n  closingPrices.push(parseFloat(close));\n}\n\nconst chartPayload = {\n  chart: {\n    type: \"line\",\n    data: {\n      labels: labels,\n      datasets: [\n        {\n          label: `${symbol} Closing Price`,\n          data: closingPrices,\n          borderColor: \"#2e86de\",\n          backgroundColor: \"rgba(46,134,222,0.1)\",\n          fill: true,\n        },\n      ],\n    },\n    options: {\n      title: {\n        display: true,\n        text: `${symbol} Stock - Last 7 Days`\n      },\n      responsive: true,\n      scales: {\n        y: {\n          beginAtZero: false\n        }\n      }\n    }\n  }\n};\n\nreturn [{\n  json: {\n    chartPayload,\n    symbol\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        -352
+      ],
+      "id": "92dbb7c2-c231-4b4c-87cb-84a51b46a28c",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "de8a6c01-5eed-4c3f-b165-e110442b0e38",
+              "name": "Meta Data",
+              "value": "={{ $('HTTP Request').item.json['Meta Data'] }}",
+              "type": "object"
+            },
+            {
+              "id": "8d0d6088-7bdb-4d83-8ce8-a48fe43e9890",
+              "name": "Time Series (Daily)",
+              "value": "={{ $('HTTP Request').item.json['Time Series (Daily)'] }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        -352
+      ],
+      "id": "64fe3110-b0da-44e0-a2d4-0fd2de65a7e5",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.chart-img.com/v2/tradingview/advanced-chart/storage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "CgxhnGLkE947vmR09LdJ77XDqRcE8uzK8mO7QMKo "
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"theme\": \"dark\",\n  \"interval\": \"1W\",\n  \"symbol\": \"NASDAQ:MSFT\",\n  \"override\": {\n    \"showStudyLastValue\": false\n  },\n  \"studies\": [\n    {\n      \"name\": \"Volume\",\n      \"forceOverlay\": true\n    },\n    {\n      \"name\": \"MACD\",\n      \"override\": {\n        \"Signal.linewidth\": 2,\n        \"Signal.color\": \"rgb(255,65,129)\"\n      }\n    }\n  ]\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1648,
+        -352
+      ],
+      "id": "07f7f2b7-c7d3-43e2-9418-f73d78d3f885",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1872,
+        -352
+      ],
+      "id": "f40a6cdc-0be6-4c3f-943c-fb644a6fabe9",
+      "name": "HTTP Request3"
+    },
+    {
+      "parameters": {
+        "url": "  https://r2.chart-img.com/20250813/tradingview/advanced-chart/a9859cda-1320-43dc-ba28-177e7b1a3d1b.png",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2096,
+        -352
+      ],
+      "id": "a3c0dc68-f129-43b0-9cea-69aaf0b9f9b0",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash-lite-preview-06-17",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash-lite-preview-06-17"
+        },
+        "text": "Analyze this istock chart image and describe the trend, key highs/lows, and any patterns you observe over the last few days in 100 words\n",
+        "imageUrls": "  https://r2.chart-img.com/20250813/tradingview/advanced-chart/a9859cda-1320-43dc-ba28-177e7b1a3d1b.png",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        2320,
+        -352
+      ],
+      "id": "f0fafcb3-6c8e-49a5-bc63-5ac565b2c4fe",
+      "name": "Analyze image",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YMfO4lCQE78Rq3Tq",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "56f9adf5-9cf0-44bb-92fc-36be35c69d0b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "06d7aff1063016d2e05f1646733702a991dd24cd2f97a6b5bbe6eaff881bea6c"
+  },
+  "id": "GgYuKJQrzwNQW3zT",
+  "tags": []
+}
